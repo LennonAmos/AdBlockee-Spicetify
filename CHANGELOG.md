@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.3 — 2026-12-06
+
+- Hide escaped Now Playing companion-card and canvas creatives, video-ad wrappers, and the native leaderboard iframe wrapper that can leave a banner gap.
+- Catch “Limited ads” labels when Spotify updates an existing text node, fills an empty element, changes the info button label, or inserts a new search result or playlist card. Support paragraph/div labels and whitespace variations without relying on generated class names.
+- Release hidden elements when Spotify reuses them for ordinary descriptions; restore original inline display styles and text separators when cleanup is removed.
+- Read back native slot timings on refresh and repair silent resets or recreated slots. Reapply local request endpoints every 30 seconds, discover newly configured music slots, and invalidate settings when the native connector changes.
+- Keep banner controls and audio recovery working if the audio manager is missing. Start song-change recovery independently of a slow control refresh.
+- Add 10 regression cases, including actual DOM mutation and stylesheet checks. All 61 tests pass; see VALIDATION.md for the scope of verification.
+
 ## 2.2.2 — 2026-11-27
 
 - Hide the “Limited ads” title Spotify places on sponsored playlists in search results, playlist cards, recents and the playlist header. The playlist name, owner and description stay. The dot that trailed that title is removed too. On the playlist header, the info button beside the title is hidden with it.

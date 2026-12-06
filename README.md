@@ -60,7 +60,7 @@ spicetify apply
 
 ## Development
 
-Requires Node.js 22+: `npm ci`, then `npm run check`. The project has 49 automated regression tests and GitHub CI. See [validation notes](VALIDATION.md) and the [changelog](CHANGELOG.md). For an installed-version check, open **Profile → AdBlockee status** in Spotify.
+Requires Node.js 22+: `npm ci`, then `npm run check`. The project has 61 automated regression tests and GitHub CI, including DOM mutation and banner stylesheet checks. See [validation notes](VALIDATION.md) and the [changelog](CHANGELOG.md). For an installed-version check, open **Profile → AdBlockee status** in Spotify.
 
 Maintained by **LennonAmos**, with Codex assistance. [MIT licensed](LICENSE). Not affiliated with Spotify or Spicetify. If it helps you, a star helps other Marketplace users find it.
 

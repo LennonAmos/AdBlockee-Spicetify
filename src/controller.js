@@ -4,7 +4,7 @@ import { createSlotGuard, MUSIC_SLOTS } from "./slots.js";
 import { createActiveAdRecovery } from "./active-ad.js";
 import { createNativePrevention } from "./native-prevention.js";
 
-const VERSION = "2.2.2";
+const VERSION = "2.2.3";
 
 export function createController(host) {
   let active = false;
@@ -60,7 +60,8 @@ export function createController(host) {
   const prevention = createNativePrevention(host, attempt, () => active);
 
   function onSongChange() {
-    refresh().then(() => recovery.check()).catch(error => issue("active ad detection", error));
+    onPlayerUpdate();
+    refresh();
   }
 
   function onPlayerUpdate() {
@@ -114,11 +115,8 @@ export function createController(host) {
     if (!api?.Platform) return;
     connectPlayer(api);
     const platform = api.Platform;
-    const managers = platform.AdManagers;
-    if (!managers?.audio) {
-      state.audio = "unavailable";
-      return;
-    }
+    // Missing audio controls must not prevent banner controls or recovery.
+    const managers = platform.AdManagers ?? {};
 
     // Each operation is isolated: a removed manager cannot disable other protection.
     const tasks = [
@@ -165,10 +163,10 @@ export function createController(host) {
       }) : undefined;
     }
     if (connector?.clearSlot && guard) {
-      if (!slotNames.length && typeof managers.config?.getAdsSlotConfig === "function") {
+      if (typeof managers.config?.getAdsSlotConfig === "function") {
         const config = await attempt("music ad configuration", () => managers.config.getAdsSlotConfig());
         if (config.ok && config.value && typeof config.value === "object") {
-          slotNames = Object.keys(config.value).filter(name => MUSIC_SLOTS.has(name));
+          slotNames = [...new Set([...slotNames, ...Object.keys(config.value)])].filter(name => MUSIC_SLOTS.has(name));
         }
       }
       if (!active) return;
@@ -206,7 +204,12 @@ export function createController(host) {
       }
     }, 250);
     // A slow fallback also recovers from APIs becoming ready after startup.
-    heartbeat = host.setInterval(refresh, 30000);
+    heartbeat = host.setInterval(() => {
+      // Endpoints have no settings readback. Reassert them at a bounded cadence
+      // even when a reset happened without an AVAILABLE/PLAY notification.
+      guard?.invalidateEndpoints();
+      refresh();
+    }, 30000);
     // Cached player state only: a fallback for clients that miss ad songchange
     // events. This never repeatedly disables managers or advances the queue.
     adPoll = host.setInterval(onPlayerUpdate, 500);

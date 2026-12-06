@@ -1,6 +1,8 @@
 const STYLE_ID = "adblockee-ui";
 const SWEEP_KEY = "__adblockeeLimitedTitles";
 const HIDDEN = "data-adblockee-hidden";
+const originals = new WeakMap();
+const normalized = value => String(value ?? "").replace(/\s+/g, " ").trim();
 // Card subtitles, search rows and recents all place the label in one of these.
 const SUBTITLE_SCOPE = '[data-encore-id="cardSubtitle"], [data-encore-id="listRowSubtitle"], [data-encore-id="listRowDetails"]';
 
@@ -18,14 +20,36 @@ function classNameOf(node) {
 }
 
 function conceal(target) {
-  if (!target || target.getAttribute?.(HIDDEN) === "limited-title") return false;
+  if (!target) return false;
+  if (target.getAttribute?.(HIDDEN) === "limited-title") {
+    clearTrailingSeparator(target);
+    return false;
+  }
+  if (!originals.has(target)) originals.set(target, {
+    display: target.style?.getPropertyValue?.("display") ?? "",
+    priority: target.style?.getPropertyPriority?.("display") ?? "",
+  });
+  const original = originals.get(target);
   const previous = target.previousSibling;
   // Search and recents insert the dot as a text node before the label.
-  if (previous?.nodeType === 3 && /^[\s•·]*•[\s•·]*$/.test(previous.textContent || "")) previous.textContent = "";
+  if (previous?.nodeType === 3 && /^[\s•·]*[•·][\s•·]*$/.test(previous.textContent || "")) {
+    original.separator = previous;
+    original.text = previous.textContent;
+    previous.textContent = "";
+  }
   target.setAttribute?.(HIDDEN, "limited-title");
   target.style?.setProperty?.("display", "none", "important");
   clearTrailingSeparator(target);
   return true;
+}
+
+function reveal(target) {
+  const original = originals.get(target);
+  target.removeAttribute(HIDDEN);
+  if (original?.display) target.style?.setProperty?.("display", original.display, original.priority);
+  else if (original) target.style?.removeProperty?.("display");
+  if (original?.separator?.textContent === "") original.separator.textContent = original.text;
+  originals.delete(target);
 }
 
 // The subtitle draws its dot with ::after on the item before this label.
@@ -50,12 +74,12 @@ function clearTrailingSeparator(target) {
 // so hiding the wrapper removes the chip without touching the playlist name
 // or description beside it.
 function hideTitleSpan(node, title) {
-  if (!node || node.nodeType !== 1 || node.tagName !== "SPAN") return false;
-  if (node.childElementCount !== 0 || node.textContent !== title) return false;
+  if (!node || node.nodeType !== 1 || !["SPAN", "P", "DIV"].includes(node.tagName)) return false;
+  if (node.childElementCount !== 0 || normalized(node.textContent) !== normalized(title)) return false;
   if (typeof node.closest !== "function" || !node.closest(SUBTITLE_SCOPE)) return false;
   const scope = node.closest(SUBTITLE_SCOPE);
   const chip = node.parentElement;
-  const target = chip && chip !== scope && chip.childElementCount === 1 && chip.textContent === title ? chip : node;
+  const target = node !== scope && chip && chip !== scope && chip.childElementCount === 1 && normalized(chip.textContent) === normalized(title) ? chip : node;
   return conceal(target);
 }
 
@@ -63,7 +87,7 @@ export function hideLimitedAdTitles(root, title) {
   if (!title || typeof root?.querySelectorAll !== "function") return 0;
   let hidden = 0;
   if (hideTitleSpan(root, title)) hidden += 1;
-  for (const node of root.querySelectorAll("span")) {
+  for (const node of root.querySelectorAll("span, p, div")) {
     if (hideTitleSpan(node, title)) hidden += 1;
   }
   return hidden;
@@ -83,7 +107,7 @@ export function hideLimitedAdHeaders(root, title, moreLabel) {
     let node = button;
     for (let depth = 0; depth < 5 && node; depth += 1) {
       node = node.parentElement;
-      if (node?.tagName !== "SPAN" || node.textContent.trim() !== title) continue;
+      if (!["SPAN", "DIV"].includes(node?.tagName) || normalized(node.textContent) !== normalized(title)) continue;
       if (conceal(node)) hidden += 1;
       const bullet = node.nextElementSibling;
       if (bullet?.tagName === "SPAN" && /^[\s•·]+$/.test(bullet.textContent || "")) conceal(bullet);
@@ -102,22 +126,37 @@ function watchLimitedAdTitles(document, title, moreLabel) {
     const observer = Observer && root ? new Observer(records => {
       const current = document[SWEEP_KEY];
       if (!current?.title) return;
+      const roots = new Set();
       for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (node.nodeType !== 1) continue;
-          hideLimitedAdTitles(node, current.title);
-          hideLimitedAdHeaders(node, current.title, current.moreLabel);
-        }
+        const target = record.target?.nodeType === 1 ? record.target : record.target?.parentElement;
+        if (target) roots.add(target.closest?.(SUBTITLE_SCOPE) || target.parentElement || target);
+      }
+      for (const root of roots) {
+        sweep(root, current.title, current.moreLabel);
       }
     }) : null;
-    observer?.observe(root, { childList: true, subtree: true });
+    observer?.observe(root, { childList: true, characterData: true, subtree: true,
+      attributes: true, attributeFilter: ["aria-label", "data-encore-id"] });
     state = { observer };
     document[SWEEP_KEY] = state;
   }
   state.title = title;
   state.moreLabel = moreLabel;
-  hideLimitedAdTitles(document, title);
-  hideLimitedAdHeaders(document, title, moreLabel);
+  sweep(document, title, moreLabel);
+}
+
+function sweep(root, title, moreLabel) {
+  // Virtualized search rows can reuse a previously hidden node for ordinary
+  // content. Release our marker before evaluating that row's current text.
+  const marked = [...root.querySelectorAll(`[${HIDDEN}]`)];
+  if (root.getAttribute?.(HIDDEN)) marked.push(root);
+  for (const node of marked) {
+    if (node.getAttribute(HIDDEN) === "limited-title" && normalized(node.textContent) !== normalized(title)
+      && !/^[\s•·]+$/.test(node.textContent || "")) reveal(node);
+    if (node.getAttribute(HIDDEN) === "limited-separator") node.removeAttribute(HIDDEN);
+  }
+  hideLimitedAdTitles(root, title);
+  hideLimitedAdHeaders(root, title, moreLabel);
 }
 
 export function installCosmetics(document, api) {
@@ -141,6 +180,12 @@ export function installCosmetics(document, api) {
       [data-testid="billboard-image-link"],
       [data-testid="hpto-parent-container"],
       [data-testid="html-hpto-container"],
+      /* Current NPV companion and canvas creatives are independent of the
+         older embedded-ad shell. Keep playback controls and music artwork. */
+      [data-testid="ad-companion-card"],
+      [data-testid="canvas-ad-container"],
+      [data-testid="canvas-ad-player"],
+      [data-testid="video-player-ad-wrapper"],
       #leaderboard-ad-element,
       #view-billboard-ad,
       .main-leaderboardComponent-container,
@@ -189,7 +234,8 @@ export function installCosmetics(document, api) {
       max-height: none !important;
       transition: none !important;
     }
-    div:has(> .main-leaderboardComponent-container) {
+    div:has(> .main-leaderboardComponent-container),
+    div[aria-hidden="true"]:has(> iframe#leaderboard-ad-element) {
       display: none !important;
     }
   `;
@@ -217,7 +263,6 @@ export function removeCosmetics(document) {
   for (const node of document.querySelectorAll(`[${HIDDEN}]`)) {
     const marker = node.getAttribute(HIDDEN);
     if (marker !== "limited-title" && marker !== "limited-separator") continue;
-    node.removeAttribute(HIDDEN);
-    node.style?.removeProperty?.("display");
+    reveal(node);
   }
 }

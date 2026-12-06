@@ -96,7 +96,7 @@ function element(tag, attributes = {}, children = []) {
       const found = [];
       for (const child of this.childNodes) {
         if (child.nodeType !== 1) continue;
-        if (selector === "span" && child.tagName === "SPAN") found.push(child);
+        if (["span", "span, p, div"].includes(selector) && child.tagName === "SPAN") found.push(child);
         if (selector === "button" && child.tagName === "BUTTON") found.push(child);
         if (selector !== "span" && selector !== "button" && child.matches(selector)) found.push(child);
         found.push(...child.querySelectorAll(selector));

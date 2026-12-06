@@ -1,3 +1,15 @@
+# Validation — 2.2.3
+
+Banner, Limited ads and prevention reset patches, 6 December 2026:
+
+- Inspected the installed Spotify 1.3.8.620 client source. `4221.js` renders `ad-companion-card`, `canvas-ad-container` and `canvas-ad-player`; `dwp-panel-section.js` also renders the companion card and `video-player-ad-wrapper`. These creatives were missing from the previous stylesheet. `xpui-modules.js` creates the leaderboard iframe inside an `aria-hidden="true"` div; the new selector collapses that immediate wrapper as well as hiding the iframe.
+- Reproduced delayed Limited ads labels with DOM fixtures: filling an empty element, modifying a text node in place, changing the info button's aria label, and inserting new cards. The old observer watched only newly added elements; text updates inside an existing element were missed. The new observer processes child-list, character-data and relevant attribute changes. Fixtures cover whitespace, paragraph/div labels, localized text, row reuse and restoring the original styles/separators on disposal.
+- Verified stylesheet matching against DOM fixtures containing the newly identified creatives and the native iframe wrapper. Playback controls and sponsored playlist artwork stay visible in those fixtures. This is a jsdom DOM/style check, not a screenshot from a running Spotify view.
+- Native regression fixtures reproduce silent timing resets, slot removal/recreation and connector replacement. Timing readback repairs those resets. Endpoint writes have no native readback here; the guard reasserts the local sink on the 30-second heartbeat without clearing empty slots. New configuration entries are discovered on refresh; podcast and unknown slot IDs remain excluded.
+- Controller fixtures verify that a missing audio manager does not disable leaderboard controls, slot protection or recovery, and that a song-change event can mute/skip a detected ad during a stalled manager refresh. Existing consecutive-ad, unskippable-ad, volume restoration and ordinary-track tests still pass.
+- `npm run check` passes: generated bundle, all 61 automated tests and JavaScript syntax. `git diff --check` passes. jsdom is a development-only dependency and is not included in the distributed bundle.
+- This release has not been observed through a real server-delivered audio ad break or a live banner/search/playlist session. The installed source and regression reproductions support these patches, but do not establish that every current ad path is blocked. Spotify may still refuse an escaped-ad skip; the existing fallback keeps that break silent until music resumes.
+
 # Validation — 2.2.2
 
 Limited ads titles, 27 November 2026:

@@ -216,3 +216,48 @@ test("a lazy native slot is pending until created, without breaking stream preve
   assert.equal(f.data.get("embedded-npv").streamTimeInterval, 0n);
   await prevention.dispose();
 });
+
+test("silent timing resets are repaired without waiting for an arriving ad", async () => {
+  const f = fixture({ ignoreDisable: false });
+  const prevention = createNativePrevention(f.host, f.attempt, () => true);
+  await prevention.configure(f.platform, f.connector, []);
+  const before = f.calls.length;
+  Object.assign(f.data.get("stream"), { streamTimeInterval: 840000n, displayTimeInterval: 120000n, enabled: true });
+  await prevention.configure(f.platform, f.connector, ["stream"]);
+  assert.equal(f.data.get("stream").streamTimeInterval, 0n);
+  assert.equal(f.data.get("stream").displayTimeInterval, 0n);
+  assert.equal(f.calls.length, before + 4);
+  assert.equal(prevention.status().slotDisableVerified, 2);
+  // A client that did honor disabling can also reset just the enabled bit.
+  f.data.get("stream").enabled = true;
+  await prevention.configure(f.platform, f.connector, ["stream"]);
+  assert.equal(f.data.get("stream").enabled, false);
+  assert.equal(f.calls.length, before + 8);
+  await prevention.dispose();
+});
+
+test("a removed slot loses verified protection and is configured again when recreated", async () => {
+  const f = fixture({ ignoreDisable: false });
+  const prevention = createNativePrevention(f.host, f.attempt, () => true);
+  await prevention.configure(f.platform, f.connector, []);
+  f.data.delete("stream");
+  await prevention.configure(f.platform, f.connector, ["stream", "preroll"]);
+  assert.equal(prevention.status().slotsConfigured, 1);
+  assert.equal(prevention.status().slotDisableVerified, 1);
+  assert.deepEqual(prevention.status().awaitingSlots, ["stream"]);
+  f.data.set("stream", { id: "stream", enabled: true, streamTimeInterval: 999n, displayTimeInterval: 999n });
+  await prevention.configure(f.platform, f.connector, ["stream", "preroll"]);
+  assert.equal(prevention.status().slotsConfigured, 2);
+  assert.equal(f.data.get("stream").streamTimeInterval, 0n);
+  await prevention.dispose();
+});
+
+test("a replacement native connector invalidates cached endpoint and timing writes", async () => {
+  const f = fixture();
+  const prevention = createNativePrevention(f.host, f.attempt, () => true);
+  await prevention.configure(f.platform, f.connector, []);
+  const before = f.calls.length;
+  await prevention.configure(f.platform, { ...f.connector }, []);
+  assert.equal(f.calls.length, before + 8);
+  await prevention.dispose();
+});

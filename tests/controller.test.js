@@ -194,7 +194,7 @@ test("rapid refresh requests share one operation instead of stacking API calls",
   const f = fixture();
   const controller = createController(f.host);
   const results = await Promise.all([controller.start(), controller.refresh(), controller.refresh()]);
-  assert.ok(results.every(result => result.version === "2.2.2"));
+  assert.ok(results.every(result => result.version === "2.2.3"));
   assert.equal(f.calls.overrides.length, 1);
   assert.equal(f.nodes.size, 1);
   const snapshot = controller.status();
@@ -214,7 +214,7 @@ test("song, visibility and heartbeat refreshes do not clear empty slots or rewri
   assert.deepEqual(f.calls.clear, []);
   assert.deepEqual(f.calls.slots, []);
   assert.equal(f.calls.overrides.length, 1);
-  assert.equal(f.calls.endpoints.length, 2);
+  assert.equal(f.calls.endpoints.length, 6);
   assert.equal(f.calls.disabled.length, initialDisables);
   f.api.Platform.AdManagers.audio.enabled = true;
   await controller.refresh();
@@ -596,4 +596,48 @@ test("the Marketplace manifest has one extension, valid resources and a square P
   assert.match(bundle, /Copyright \(c\) 2026 LennonAmos/);
   assert.match(bundle, /Permission is hereby granted/);
   assert.doesNotMatch(bundle, /catalogue:|product: "premium"/);
+});
+
+test("missing audio manager leaves banner prevention and escaped-ad recovery working", async () => {
+  const f = fixture();
+  delete f.api.Platform.AdManagers.audio;
+  f.api.Platform.PlayerAPI.state = playingAd("changed-manager");
+  const controller = createController(f.host);
+  const result = await controller.start();
+  assert.equal(result.audio, "unavailable");
+  assert.equal(result.slotCount, 2);
+  assert.ok(f.calls.disabled.includes("leaderboard"));
+  assert.deepEqual(f.calls.skips, ["changed-manager"]);
+  assert.deepEqual(f.calls.volumes, [0, 0.7]);
+  await controller.dispose();
+});
+
+test("new known music slots in navigation config are discovered after startup", async () => {
+  const f = fixture();
+  const controller = createController(f.host);
+  await controller.start();
+  f.api.Platform.AdManagers.config.getAdsSlotConfig = async () => ({ stream: {}, leaderboard: {}, "podcast-midroll-1": {} });
+  await controller.refresh();
+  assert.ok(f.slotEvents.has("leaderboard"));
+  assert.equal(f.slotEvents.has("podcast-midroll-1"), false);
+  assert.equal(controller.status().slotCount, 3);
+  await controller.dispose();
+});
+
+test("songchange recovers an escaped ad while an unrelated manager refresh is stalled", async () => {
+  const f = fixture();
+  const controller = createController(f.host);
+  await controller.start();
+  f.api.Platform.AdManagers.audio.enabled = true;
+  f.api.Platform.AdManagers.audio.disable = async () => new Promise(() => {});
+  const refresh = controller.refresh();
+  await new Promise(setImmediate);
+  f.api.Platform.PlayerAPI.state = playingAd("during-refresh");
+  f.listeners.get("songchange")();
+  await f.advance(1);
+  assert.deepEqual(f.calls.skips, ["during-refresh"]);
+  assert.deepEqual(f.calls.volumes, [0, 0.7]);
+  await f.advance(4001);
+  await refresh;
+  await controller.dispose();
 });

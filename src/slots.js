@@ -86,5 +86,9 @@ export function createSlotGuard(connector, attempt, isActive, onAd = () => {}) {
     await Promise.all([...clearing.values()]);
   }
 
-  return { watch, dispose, count: () => [...watched.values()].filter(e => e.ready).length, intercepted: () => intercepted };
+  function invalidateEndpoints() {
+    for (const entry of watched.values()) entry.endpoint = false;
+  }
+
+  return { watch, dispose, invalidateEndpoints, count: () => [...watched.values()].filter(e => e.ready).length, intercepted: () => intercepted };
 }

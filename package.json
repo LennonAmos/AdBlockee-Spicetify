@@ -1,6 +1,6 @@
 {
   "name": "adblockee-spicetify",
-  "version": "2.2.2",
+  "version": "2.2.3",
   "private": true,
   "type": "module",
   "description": "A lightweight ad blocker for Spotify desktop with Spicetify.",
@@ -16,6 +16,7 @@
     "check": "npm run build && npm test && node --check adblockee.js"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "jsdom": "26.1.0"
   }
 }

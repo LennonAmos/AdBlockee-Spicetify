@@ -43,6 +43,8 @@ export function createNativePrevention(host, attempt, isActive) {
     subscription?.cancel?.();
     if (gateRequest) await gateRequest;
     connector = current;
+    configured.clear();
+    verifiedDisabled.clear();
     originalGate = undefined;
     if (typeof connector?.subscribeToState === "function") {
       const attached = await attempt("watch native ad scheduler", () => connector.subscribeToState(message => {
@@ -53,15 +55,26 @@ export function createNativePrevention(host, attempt, isActive) {
   }
 
   async function configureSlot(slot) {
-    if (configured.has(slot) || stopped || !isActive() || !clients?.settings) return;
+    if (stopped || !isActive() || !clients?.settings) return;
     const settings = clients.settings;
     const result = await attempt(`native prevention ${slot}`, async () => {
       const before = (await settings.getSlotSettings({ slotId: slot }))?.slotSettings?.find(s => s.id === slot);
       // Config can name a surface whose native slot has not been created yet.
       // Leave it pending and attach on a later refresh/arrival, without making
       // missing lazy UI surfaces look like failed stream-ad protection.
-      if (!before) { waiting.add(slot); return; }
+      if (!before) { waiting.add(slot); configured.delete(slot); verifiedDisabled.delete(slot); return; }
       waiting.delete(slot);
+      // Spotify can recreate a slot without replacing the service client.
+      // Read its timings again rather than trusting the initial write forever.
+      if (configured.has(slot) && BigInt(before.streamTimeInterval ?? -1) === 0n
+        && BigInt(before.displayTimeInterval ?? -1) === 0n
+        && !(verifiedDisabled.has(slot) && before.enabled !== false)) {
+        if (before.enabled === false) verifiedDisabled.add(slot);
+        else verifiedDisabled.delete(slot);
+        return;
+      }
+      configured.delete(slot);
+      verifiedDisabled.delete(slot);
       if (!originals.has(slot)) originals.set(slot, { ...before });
       checked(await settings.updateAdServerEndpoint({ slotIds: [slot], url: BLOCKED_ENDPOINT }));
       if (stopped || !isActive()) return;
@@ -78,7 +91,7 @@ export function createNativePrevention(host, attempt, isActive) {
       else verifiedDisabled.delete(slot);
       if (!stopped && isActive()) configured.add(slot);
     });
-    if (!result.ok) configured.delete(slot);
+    if (!result.ok) { configured.delete(slot); verifiedDisabled.delete(slot); }
   }
 
   async function configure(platform, currentConnector, names) {
