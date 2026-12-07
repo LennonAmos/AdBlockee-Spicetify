@@ -1,3 +1,12 @@
+# Validation — 2.2.4
+
+Premium promotion cleanup, 7 December 2026:
+
+- Inspected the installed Spotify 1.3.8.620 `xpui-modules.js`. Its top-bar upgrade component renders a button with `aria-label` and `title` from `upgrade.tooltip.title`, and visible text from `upgrade.button`. The promotion is independent of advertising-slot controls; the previous stylesheet had no Premium-promotion rules.
+- Added selectors using those localized labels and the English promotion variants “Go Premium”, “Get Premium”, “Explore Premium” and “Upgrade to Premium”. Compatibility selectors cover dedicated Premium/upgrade banner test IDs and older semantic upgrade-button classes; those compatibility containers were tested as fixtures, not observed in this installed build.
+- DOM/style regression fixtures verify hiding whole dedicated promotion containers, an Encore banner with an upgrade action, the top-bar control, localized controls and banners inserted after navigation. Navigation, search, profile controls, playback, ordinary Premium links and the catalogue-restriction message stay visible. Removing cosmetics restores the banner.
+- `npm run check` passes: build, all 63 automated tests and bundle syntax. `git diff --check` passes. This is source inspection and DOM/style validation; a live Go Premium banner was not reproduced. Audio prevention and account settings are unchanged by this patch.
+
 # Validation — 2.2.3
 
 Banner, Limited ads and prevention reset patches, 6 December 2026:

@@ -164,7 +164,35 @@ export function installCosmetics(document, api) {
   // JSON string quoting also produces a quoted CSS string for these labels.
   const advertisement = JSON.stringify(localeText(api, "ad-formats.advertisement", "Advertisement"));
   const limited = JSON.stringify(localeText(api, "ad-formats.limited-ads-more-info", "Limited ads. More information"));
+  // Spotify's own upgrade promotions bypass the advertising slot managers.
+  // Match their controls and dedicated containers, never arbitrary Premium
+  // links, track titles, or ancestors that also contain the app's navigation.
+  const upgradeLabels = [...new Set([
+    localeText(api, "upgrade.tooltip.title", "Upgrade to Premium"),
+    localeText(api, "upgrade.button", "Explore Premium"),
+    "Go Premium", "Get Premium", "Explore Premium", "Upgrade to Premium",
+  ])];
+  const upgradeControls = upgradeLabels.flatMap(label => {
+    const value = JSON.stringify(label);
+    return [`button[aria-label=${value}]`, `button[title=${value}]`, `a[aria-label=${value}]`];
+  }).join(",\n    ");
   const rules = `
+    /* First-party Premium promotions, including older semantic class names.
+       CSS also covers promotions inserted after navigation without a sweep. */
+    [data-testid="upgrade-button"],
+    [data-testid="premium-upsell-banner"],
+    [data-testid="premium-banner"],
+    [data-testid="upgrade-banner"],
+    .main-topBar-UpgradeButton,
+    .main-upgradeButton-upgradeButton,
+    ${upgradeControls} {
+      display: none !important;
+    }
+    /* Collapse an explicitly marked promotional banner, retaining catalogue
+       restriction notices even when they contain the same upgrade action. */
+    [data-encore-id="banner"]:not(#catalogue-restricted-banner):has(:is(${upgradeControls})) {
+      display: none !important;
+    }
     /* HomeNativeAdsShelf uses neither home-ad-card nor home-ads-container.
        Hide the entire shelf, including its heading and reserved layout space.
        These markers are independent of the recommendation's title/language. */

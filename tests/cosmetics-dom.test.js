@@ -67,3 +67,33 @@ test("banner selectors match complete creative shells while playback and music a
   }
   dom.window.close();
 });
+
+test("Premium promotions collapse without removing navigation, account links or restriction notices", () => {
+  const dom = fixture(`<header id="navigation"><input aria-label="Search"><button aria-label="Upgrade to Premium">Explore Premium</button><button aria-label="Profile">Profile</button></header>
+    <main><div data-testid="premium-upsell-banner" id="premium">Listen without ads <button>Go Premium</button></div>
+    <div data-testid="upgrade-banner" id="upgrade">Go Premium</div>
+    <div data-encore-id="banner" id="offer">Listen without ads <button aria-label="Go Premium">Go Premium</button></div>
+    <div data-encore-id="banner" id="catalogue-restricted-banner">This album requires Premium <button aria-label="Upgrade to Premium">Upgrade</button></div>
+    <h1>Go Premium</h1><a href="/premium" id="account">Manage Premium</a><button aria-label="Play">Play</button></main>`);
+  const d = dom.window.document;
+  for (const selector of ['header button[aria-label="Upgrade to Premium"]', '#premium', '#upgrade', '#offer']) {
+    assert.equal(dom.window.getComputedStyle(d.querySelector(selector)).display, "none", selector);
+  }
+  for (const selector of ['#navigation', 'input', 'button[aria-label="Profile"]', '#catalogue-restricted-banner', 'h1', '#account', 'button[aria-label="Play"]']) {
+    assert.notEqual(dom.window.getComputedStyle(d.querySelector(selector)).display, "none", selector);
+  }
+  removeCosmetics(d);
+  assert.notEqual(dom.window.getComputedStyle(d.querySelector('#premium')).display, "none");
+  dom.window.close();
+});
+
+test("localized upgrade labels and delayed Premium banners are hidden after navigation", async () => {
+  const dom = new JSDOM('<main></main>');
+  const d = dom.window.document;
+  const labels = { 'upgrade.tooltip.title': 'Premium entdecken', 'upgrade.button': 'Premium holen' };
+  installCosmetics(d, { Locale: { get: key => labels[key] ?? key } });
+  d.querySelector('main').insertAdjacentHTML('beforeend', '<button aria-label="Premium entdecken">Premium holen</button><div data-testid="premium-banner">Go Premium</div><button title="Premium holen">Premium holen</button>');
+  await settle();
+  for (const node of d.querySelectorAll('main > *')) assert.equal(dom.window.getComputedStyle(node).display, 'none');
+  dom.window.close();
+});

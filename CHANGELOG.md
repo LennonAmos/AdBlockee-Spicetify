@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.4 — 2026-12-07
+
+- Hide Spotify's own “Go Premium”, “Get Premium”, “Explore Premium” and “Upgrade to Premium” promotion controls, including the localized top-bar upgrade button. These promotions are separate from advertising slots.
+- Hide dedicated Premium/upgrade banner containers and collapse Encore banners with a matching upgrade action, including banners inserted during navigation.
+- Preserve navigation, search, playback, ordinary Premium links and the album catalogue-restriction message. Removing the extension's cosmetics restores the promotions.
+- Add two DOM/style regression cases. All 63 automated tests pass.
+
 ## 2.2.3 — 2026-12-06
 
 - Hide escaped Now Playing companion-card and canvas creatives, video-ad wrappers, and the native leaderboard iframe wrapper that can leave a banner gap.

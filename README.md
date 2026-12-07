@@ -23,6 +23,7 @@ Already using another ad blocker? Remove it first so only AdBlockee handles ads.
 - **No leftover gaps:** removes the extra header space reserved for sponsored playlist ads, so the artwork and title sit together naturally.
 - **Recent ads:** hides the Recent ads cards Spotify inserts in Daily Mix and other playlists, including the advertiser row and Learn more button.
 - **A cleaner Spotify:** hides supported homepage, billboard and Now Playing advertising panels, including display and video creatives that get past prevention.
+- **Premium promotions:** hides supported “Go Premium” banners and upgrade buttons, including localized top-bar controls.
 - **Your playback stays yours:** keeps your audio/video preference, subscription and audio quality unchanged.
 - **Private by design:** no telemetry, tracking service or extra sign-up.
 
@@ -60,7 +61,7 @@ spicetify apply
 
 ## Development
 
-Requires Node.js 22+: `npm ci`, then `npm run check`. The project has 61 automated regression tests and GitHub CI, including DOM mutation and banner stylesheet checks. See [validation notes](VALIDATION.md) and the [changelog](CHANGELOG.md). For an installed-version check, open **Profile → AdBlockee status** in Spotify.
+Requires Node.js 22+: `npm ci`, then `npm run check`. The project has 63 automated regression tests and GitHub CI, including DOM mutation and banner stylesheet checks. See [validation notes](VALIDATION.md) and the [changelog](CHANGELOG.md). For an installed-version check, open **Profile → AdBlockee status** in Spotify.
 
 Maintained by **LennonAmos**, with Codex assistance. [MIT licensed](LICENSE). Not affiliated with Spotify or Spicetify. If it helps you, a star helps other Marketplace users find it.
 
