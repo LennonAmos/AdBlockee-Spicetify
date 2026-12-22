@@ -63,6 +63,4 @@ spicetify apply
 
 Requires Node.js 22+: `npm ci`, then `npm run check`. The project has 63 automated regression tests and GitHub CI, including DOM mutation and banner stylesheet checks. See [validation notes](VALIDATION.md) and the [changelog](CHANGELOG.md). For an installed-version check, open **Profile → AdBlockee status** in Spotify.
 
-Maintained by **LennonAmos**, with Codex assistance. [MIT licensed](LICENSE). Not affiliated with Spotify or Spicetify. If it helps you, a star helps other Marketplace users find it.
-
-Spotify [prohibits ad blockers](https://www.spotify.com/us/legal/user-guidelines/); account suspension is possible. AdBlockee does not change your subscription or remove ads recorded into podcast audio.
+Maintained by **Lennydev**. [MIT licensed](LICENSE).
